@@ -10,6 +10,7 @@ import {
   ProductCategory,
   resolveProductBrand,
 } from "@/data/products";
+import { SAVE_FAILED_EVENT, SaveFailure } from "@/lib/save";
 import Link from "next/link";
 
 const brands: ProductBrand[] = ["KEIFI", "SYROCS"];
@@ -25,13 +26,30 @@ export default function AdminPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const auth = sessionStorage.getItem("keifi-admin-auth") === "true";
-    setIsAuthenticated(auth);
-    setIsLoading(false);
+    fetch("/api/auth")
+      .then((res) => setIsAuthenticated(res.ok))
+      .catch(() => setIsAuthenticated(false))
+      .finally(() => setIsLoading(false));
   }, []);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  useEffect(() => {
+    const handleSaveFailed = (e: Event) => {
+      const { status, message } = (e as CustomEvent<SaveFailure>).detail;
+      if (status === 401) {
+        setIsAuthenticated(false);
+        setError("Session expired. Your last change was not saved.");
+      } else {
+        setSaveError(message);
+      }
+    };
+    window.addEventListener(SAVE_FAILED_EVENT, handleSaveFailed);
+    return () =>
+      window.removeEventListener(SAVE_FAILED_EVENT, handleSaveFailed);
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,10 +64,12 @@ export default function AdminPage() {
       });
 
       if (res.ok) {
+        setPassword("");
+        setSaveError("");
         setIsAuthenticated(true);
-        sessionStorage.setItem("keifi-admin-auth", "true");
       } else {
-        setError("Invalid password");
+        const data = await res.json().catch(() => null);
+        setError(data?.error ?? "Login failed");
       }
     } catch {
       setError("Connection error");
@@ -58,9 +78,14 @@ export default function AdminPage() {
     }
   };
 
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    sessionStorage.removeItem("keifi-admin-auth");
+  const handleLogout = async () => {
+    try {
+      const res = await fetch("/api/auth", { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      setIsAuthenticated(false);
+    } catch {
+      setSaveError("Logout failed. Please try again.");
+    }
   };
 
   if (isLoading) {
@@ -122,7 +147,22 @@ export default function AdminPage() {
     );
   }
 
-  return <AdminDashboard onLogout={handleLogout} />;
+  return (
+    <>
+      {saveError && (
+        <div
+          role="alert"
+          className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-center justify-between gap-4 rounded-lg bg-red-600 px-4 py-3 text-sm font-medium text-white shadow-xl"
+        >
+          <span>{saveError}</span>
+          <button onClick={() => setSaveError("")} className="underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+      <AdminDashboard onLogout={handleLogout} />
+    </>
+  );
 }
 
 function AdminDashboard({ onLogout }: { onLogout: () => void }) {

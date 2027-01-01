@@ -8,6 +8,7 @@ import {
   ReactNode,
   useCallback,
 } from "react";
+import { postJson } from "@/lib/save";
 
 type SiteSettings = {
   whatsappPhone: string;
@@ -51,13 +52,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const saveSettings = useCallback(async (newSettings: SiteSettings) => {
-    try {
-      await fetch("/api/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newSettings),
-      });
-    } catch {}
+    await postJson("/api/settings", newSettings);
   }, []);
 
   const updateSettings = (updates: Partial<SiteSettings>) => {
