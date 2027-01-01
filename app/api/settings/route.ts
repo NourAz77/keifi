@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/auth";
 import { getValue, setValue } from "@/lib/redis";
+import { parseSettings, readJson, SiteSettings, ValidationError } from "@/lib/validation";
 
 const SETTINGS_KEY = "keifi-settings";
-
-type SiteSettings = {
-  whatsappPhone: string;
-  googleFormUrl: string;
-};
 
 const defaultSettings: SiteSettings = {
   whatsappPhone: "21612345678",
@@ -29,11 +26,17 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
-    const settings = await request.json();
+    const settings = parseSettings(await readJson(request));
     await setValue(SETTINGS_KEY, settings);
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     return NextResponse.json(
       { error: "Failed to save settings" },
       { status: 500 }

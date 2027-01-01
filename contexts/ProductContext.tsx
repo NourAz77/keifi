@@ -9,6 +9,7 @@ import {
   useCallback,
 } from "react";
 import { products as defaultProducts, Product } from "@/data/products";
+import { postJson } from "@/lib/save";
 
 const normalizeProducts = (items: Product[]): Product[] =>
   items.map((product) => ({
@@ -50,13 +51,7 @@ export function ProductProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const saveProducts = useCallback(async (newProducts: Product[]) => {
-    try {
-      await fetch("/api/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newProducts),
-      });
-    } catch {}
+    await postJson("/api/products", newProducts);
   }, []);
 
   const updateProduct = (id: string, updates: Partial<Product>) => {
